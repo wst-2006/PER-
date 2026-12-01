@@ -53,7 +53,7 @@ def build_scores(root: str | Path, *, horizon: int = 5, window: int = 250, min_h
     day_index = -1
 
     for year in year_dirs(root / "features" / version):
-        frame = load_year(root, year, (horizon,), version)
+        frame = load_year(root, year, (horizon,), version, require_entry=False)
         if frame is None or len(frame) == 0:
             continue
         rows: dict[str, list[Any]] = {s: [] for s in SCHEMES}

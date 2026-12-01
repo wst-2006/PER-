@@ -82,6 +82,10 @@ class Result:
     daily: list[dict[str, Any]] = field(default_factory=list)
     fills: list[Fill] = field(default_factory=list)
     holdings: list[tuple[str, dict[str, float]]] = field(default_factory=list)   # 每日收盘后的持仓权重
+    # 最后一个交易日收盘后、尚未执行的订单（含顺延的卖单），以及届时的持仓与现金。每日出单用
+    next_orders: list[Order] = field(default_factory=list)
+    final_positions: dict[str, Position] = field(default_factory=dict)
+    final_cash: float = 0.0
 
     def nav_series(self) -> list[tuple[str, float]]:
         return [(row["date"], row["nav"]) for row in self.daily]
@@ -262,4 +266,9 @@ class Backtester:
             ctx = Context(date, cash, nav, positions, bars, dict(carried))
             # 策略对同一只股票给出新的卖单时，会在下一日撮合时覆盖顺延的旧卖单
             orders = list(strategy.on_close(ctx) or [])
+        if result.daily:
+            new_sells = {o.ts_code for o in orders if o.side == SELL}
+            result.next_orders = [o for o in carried.values() if o.ts_code not in new_sells] + orders
+            result.final_positions = positions
+            result.final_cash = cash
         return result

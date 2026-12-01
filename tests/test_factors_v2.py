@@ -33,7 +33,8 @@ def built(tmp_path_factory):
         store.write("moneyflow", day, pd.DataFrame({
             "ts_code": codes, "trade_date": day, "buy_sm_amount": 5.0, "sell_sm_amount": 5.0, "buy_md_amount": 0.0,
             "sell_md_amount": 0.0, "buy_lg_amount": 3.0, "sell_lg_amount": 1.0, "buy_elg_amount": 0.0, "sell_elg_amount": 0.0}))
-    margin = [{"ts_code": A, "trade_date": d, "rzye": 1e8 * 1.01 ** i, "rzmre": 1e7} for i, d in enumerate(DAYS)]
+    margin = [{"ts_code": A, "trade_date": d, "rzye": 1e8 * 1.01 ** i,
+               "rzmre": 1e9 if i == 100 else 1e7} for i, d in enumerate(DAYS)]
     for row in margin:
         store.write("margin_detail", row["trade_date"], pd.DataFrame([row]))
     bars = duckdb.sql(f"SELECT trade_date, close FROM read_parquet('{(root / 'curated' / 'bars').as_posix()}/*/*.parquet', "
@@ -86,6 +87,9 @@ def test_summary_and_daily_sources(built):
     assert at(frame, DAYS[100], "mf_small_20") == pytest.approx(0.0, abs=1e-7)
     assert at(frame, DAYS[100], "margin_rz_chg_20") == pytest.approx(1.01 ** 19 - 1, rel=1e-4)
     assert at(frame, DAYS[100], "margin_buy_share_20") == pytest.approx(0.1, rel=1e-4)
+    # 两融明细次日早上才公布：第 100 天的异常融资买入，第 101 天才进入因子
+    assert at(frame, DAYS[101], "margin_buy_share_20") == pytest.approx((19 * 1e7 + 1e9) / 20 / 1e8, rel=1e-4)
+    assert np.isnan(at(frame, DAYS[19], "margin_rz_chg_20")) and np.isfinite(at(frame, DAYS[20], "margin_rz_chg_20"))
     assert at(frame, DAYS[100], "chip_winner") == pytest.approx(0.6) and at(frame, DAYS[100], "chip_cgo") == pytest.approx(0.2, rel=1e-4)
     assert at(frame, DAYS[100], "chip_conc") == pytest.approx(0.4, rel=1e-5)
     assert np.isnan(at(frame, DAYS[100], "margin_rz_chg_20", code="000001.SZ"))          # 非融资标的为空

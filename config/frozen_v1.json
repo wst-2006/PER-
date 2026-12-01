@@ -25,7 +25,12 @@
     "exposure_mode": "none",
     "cash": 1000000.0
   },
-  "costs": {"commission_rate": 0.00025, "min_commission": 5.0, "slippage": 0.001, "statutory": "按当时规定"},
+  "costs": {
+    "commission_rate": 0.00025,
+    "min_commission": 5.0,
+    "slippage": 0.001,
+    "statutory": "按当时规定"
+  },
   "confirmation": {
     "start": "20250102",
     "end": "20260630",
@@ -41,5 +46,20 @@
     ],
     "statistical_power_note": "确认区只有约 18 个月。即使真实信息比率为 1.3，这段时间里观察到的超额 t 值期望也只有约 1.6；通过不等于证实，失败也不等于证伪"
   },
-  "blind": {"start": "20260701", "rule": "盲测区在全部研究定型之前一律不读"}
+  "blind": {
+    "start": "20260701",
+    "rule": "盲测区在全部研究定型之前一律不读"
+  },
+  "implementation_revisions": [
+    {
+      "date": "2026-12-01",
+      "change": "打分不再依赖次日能否买进：当天股票池内的股票都打分（此前只给次日能买进的股票打分，用到了决策时未知的信息）。训练样本不变。",
+      "affects": "T013–T015 的打分与回测；参数不变"
+    },
+    {
+      "date": "2026-12-01",
+      "change": "融资融券两个因子整体顺延一个交易日（交易所次日早上才公布前一日明细，收盘后决策时拿不到）。",
+      "affects": "第二批因子中的 margin_rz_chg_20、margin_buy_share_20；参数不变"
+    }
+  ]
 }

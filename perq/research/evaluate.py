@@ -47,8 +47,14 @@ def year_dirs(base: Path) -> list[str]:
 
 
 def load_year(root: Path, year: str, horizons: tuple[int, ...], version: str = VERSION,
-              labels_version: str = "v1", versions: tuple[str, ...] | None = None) -> Any:
-    """读取一年的因子与标签。versions 为要合并的因子版本，默认只用 version 一个。"""
+              labels_version: str = "v1", versions: tuple[str, ...] | None = None,
+              require_entry: bool = True) -> Any:
+    """读取一年的因子与标签。versions 为要合并的因子版本，默认只用 version 一个。
+
+    require_entry 为真（评估用）：只保留次日能买进的行。
+    为假（打分与建模用）：保留股票池内全部行，次日买不进的行标签记为空。打分不能依赖"次日能否买进"，
+    那是决策时还不知道的信息。
+    """
     import pandas as pd
 
     def read(base: Path, columns: list[str]) -> Any:
@@ -61,8 +67,14 @@ def load_year(root: Path, year: str, horizons: tuple[int, ...], version: str = V
     labs = read(root / "labels" / labels_version, ["ts_code", "trade_date", "entry_ok"] + [f"fwd_{h}" for h in horizons])
     if feats is None or labs is None:
         return None
-    frame = feats.merge(labs, on=["ts_code", "trade_date"], how="inner")
-    return frame[frame["entry_ok"].astype(bool)]
+    if require_entry:
+        frame = feats.merge(labs, on=["ts_code", "trade_date"], how="inner")
+        return frame[frame["entry_ok"].astype(bool)]
+    frame = feats.merge(labs, on=["ts_code", "trade_date"], how="left")
+    frame["entry_ok"] = frame["entry_ok"].astype("boolean").fillna(False).astype(bool)
+    for h in horizons:
+        frame.loc[~frame["entry_ok"], f"fwd_{h}"] = np.nan
+    return frame
 
 
 def evaluate(root: str | Path, horizons: tuple[int, ...] = (5, 10, 20), version: str = VERSION,

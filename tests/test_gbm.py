@@ -68,3 +68,12 @@ def test_model_scores_do_not_use_future_data(tmp_path):
         pd.testing.assert_series_equal(x.sort_index(), y.sort_index())
         checked += 1
     assert checked > 100
+
+
+def test_scores_do_not_depend_on_next_day_tradability(planted):
+    """最后一天没有次日行情（次日能否买进未知），仍然必须有打分；标签为空。"""
+    root, _ = planted
+    frame = panel.load_panel(root, DAYS[-1], DAYS[-1])
+    assert len(frame) > 50 and frame["y_fwd_5"].isna().all() and not frame["entry_ok"].any()
+    composite.build_scores(root, horizon=5, window=120, min_history=40, min_stocks=50, suffix="_t")
+    assert composite.ScoreBook(root, "prior_t").day(DAYS[-1]) is not None

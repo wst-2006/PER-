@@ -34,7 +34,7 @@ def build_panel(root: str | Path, *, min_stocks: int = 200, version: str = VERSI
         shutil.rmtree(target)
     rows = days = 0
     for year in year_dirs(root / "features" / "v1"):
-        frame = load_year(root, year, HORIZONS, versions=versions)
+        frame = load_year(root, year, HORIZONS, versions=versions, require_entry=False)
         if frame is None or len(frame) == 0:
             continue
         parts = []
@@ -47,6 +47,7 @@ def build_panel(root: str | Path, *, min_stocks: int = 200, version: str = VERSI
             out.insert(1, "trade_date", day)
             out["sw_l1"] = part["sw_l1"].to_numpy()
             out["circ_mv"] = part["circ_mv"].to_numpy(dtype="float32")
+            out["entry_ok"] = part["entry_ok"].to_numpy(dtype=bool)
             for h in HORIZONS:
                 out[f"y_fwd_{h}"] = part[f"fwd_{h}"].to_numpy(dtype="float32")
             parts.append(out)

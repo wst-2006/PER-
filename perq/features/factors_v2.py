@@ -93,6 +93,7 @@ def _moneyflow(con: Any, store: RawStore) -> list[str]:
 
 
 def _margin(con: Any, store: RawStore, bars: str) -> list[str]:
+    """融资融券明细在 T+1 日早上公布，第 d 日的因子只用到 d 的前一个交易日为止的数据。"""
     src = _raw(store, "margin_detail", "ts_code, trade_date")
     if src is None:
         return []
@@ -101,11 +102,15 @@ def _margin(con: Any, store: RawStore, bars: str) -> list[str]:
         WITH m AS (
             SELECT m.ts_code, CAST(m.trade_date AS VARCHAR) AS trade_date, m.rzye, m.rzmre, b.amount_yuan
             FROM {src} m JOIN {bars} b ON b.ts_code = m.ts_code AND b.trade_date = CAST(m.trade_date AS VARCHAR))
+        , f AS (
         SELECT ts_code, trade_date,
                CASE WHEN count(*) OVER w20 >= 20 THEN rzye / NULLIF(first_value(rzye) OVER w20, 0) - 1 END AS margin_rz_chg_20,
                CASE WHEN count(*) OVER w20 >= 15 THEN sum(rzmre) OVER w20 / NULLIF(sum(amount_yuan) OVER w20, 0) END AS margin_buy_share_20
         FROM m
-        WINDOW w20 AS (PARTITION BY ts_code ORDER BY trade_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW)""")
+        WINDOW w20 AS (PARTITION BY ts_code ORDER BY trade_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW))
+        -- 交易所在下一个交易日早上才公布前一日的融资融券明细，收盘后决策时还拿不到当天的数据，所以整体顺延一个交易日
+        SELECT f.ts_code, nd.trade_date, f.margin_rz_chg_20, f.margin_buy_share_20
+        FROM f JOIN next_day nd ON nd.day = f.trade_date""")
     return ["f_margin"]
 
 
