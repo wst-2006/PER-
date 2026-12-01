@@ -34,7 +34,7 @@ def prior_weights(names: list[str]) -> np.ndarray:
 
 def build_scores(root: str | Path, *, horizon: int = 5, window: int = 250, min_history: int = 60,
                  min_coverage: float = 0.5, min_stocks: int = 200, start: str | None = None,
-                 end: str | None = None, version: str = VERSION) -> dict[str, Any]:
+                 end: str | None = None, version: str = VERSION, suffix: str = "") -> dict[str, Any]:
     """逐日计算三种方案的打分，写入 <数据目录>/scores/<方案>/year=YYYY/，并返回每种方案的打分 IC 摘要。"""
     import pandas as pd
 
@@ -43,7 +43,7 @@ def build_scores(root: str | Path, *, horizon: int = 5, window: int = 250, min_h
     prior = prior_weights(names)
     matured: deque[np.ndarray] = deque(maxlen=window)        # 已到期的每日因子 IC
     waiting: deque[tuple[int, np.ndarray]] = deque()          # （可用的日序号，IC）
-    out_dirs = {s: root / "scores" / s for s in SCHEMES}
+    out_dirs = {s: root / "scores" / f"{s}{suffix}" for s in SCHEMES}
     for folder in out_dirs.values():
         if folder.exists():
             shutil.rmtree(folder)

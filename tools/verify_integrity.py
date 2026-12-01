@@ -24,6 +24,7 @@ PROTECTED_GLOBS = (
     "tasks/*.md",
     "requirements.txt",
     "pytest.ini",
+    "config/*.json",
     ".gitattributes",
 )
 
