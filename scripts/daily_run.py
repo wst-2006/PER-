@@ -88,6 +88,7 @@ def main() -> int:
     print(f"\n完成。指令单：{sheet}")
     print(f"纸面净值 {summary['nav']:,.0f}，累计 {summary['total_return']:.2%}，同期股票池等权 {summary['benchmark_return']:.2%}；"
           f"明日指令 {summary['orders']} 条")
+    print(f"模型训练截至 {summary['model_asof']}，" + ("今天重训了模型。" if summary["retrained_today"] else "今天未重训。"))
     c.write_run_meta(c.REPO_ROOT / "results" / "paper" / spec["name"], started, {"day": day}, name="run_meta_latest.json")
     return 0
 

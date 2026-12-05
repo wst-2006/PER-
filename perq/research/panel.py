@@ -5,12 +5,12 @@ y_ 列只能用作训练目标和事后评估，不能当特征。
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from ..data.swap import staging_dir, swap_in
 from ..features import registry
 from ..features.factors import VERSION
 from .evaluate import load_year, prepare_day, year_dirs
@@ -30,8 +30,7 @@ def build_panel(root: str | Path, *, min_stocks: int = 200, version: str = VERSI
     versions = tuple(version.split("+"))
     names = list(registry.meta(versions))
     target = panel_dir(root, version)
-    if target.exists():
-        shutil.rmtree(target)
+    staging = staging_dir(target)
     rows = days = 0
     for year in year_dirs(root / "features" / "v1"):
         frame = load_year(root, year, HORIZONS, versions=versions, require_entry=False)
@@ -53,12 +52,13 @@ def build_panel(root: str | Path, *, min_stocks: int = 200, version: str = VERSI
             parts.append(out)
             days += 1
         if parts:
-            folder = target / f"year={year}"
+            folder = staging / f"year={year}"
             folder.mkdir(parents=True, exist_ok=True)
             data = pd.concat(parts, ignore_index=True)
             data.to_parquet(folder / "part-0.parquet", index=False)
             rows += len(data)
-    return {"rows": rows, "days": days, "factors": len(names), "path": target.as_posix()}
+    swapped = swap_in(staging, target)
+    return {"rows": rows, "days": days, "factors": len(names), "path": target.as_posix(), "files": swapped}
 
 
 def load_panel(root: str | Path, start: str, end: str, version: str = VERSION) -> Any:

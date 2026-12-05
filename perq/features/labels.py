@@ -13,11 +13,11 @@
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 from ..data.curated import connect
+from ..data.swap import staging_dir, swap_in
 
 HORIZONS = (5, 10, 20)
 TERMINAL_GAP = 20      # 股票最后一根日线距离全市场最后交易日超过这么多天，视为已经消失
@@ -68,12 +68,11 @@ def build_labels(root: str | Path, horizons: tuple[int, ...] = HORIZONS, version
             f"fwd_{h} - avg(CASE WHEN in_universe AND entry_ok THEN fwd_{h} END) OVER (PARTITION BY trade_date) AS xs_{h}"
             for h in horizons)
         target = root / "labels" / version
-        if target.exists():
-            shutil.rmtree(target)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        staging = staging_dir(target)
         con.execute(f"""
             COPY (SELECT *, {xs}, substr(trade_date, 1, 4) AS year FROM raw_labels)
-            TO '{target.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))""")
+            TO '{staging.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))""")
+        swap_in(staging, target)
         stats = {"rows": con.execute("SELECT count(*) FROM raw_labels").fetchone()[0],
                  "entry_ok_rate": round(con.execute("SELECT avg(entry_ok::INT) FROM raw_labels").fetchone()[0] or 0, 5)}
         for h in horizons:

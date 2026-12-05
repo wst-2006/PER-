@@ -21,6 +21,7 @@ PROTECTED_GLOBS = (
     "tests/**/*.py",
     "tools/**/*.py",
     "scripts/**/*.py",
+    "scripts/**/*.ps1",
     "tasks/*.md",
     "requirements.txt",
     "pytest.ini",

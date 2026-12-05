@@ -11,11 +11,11 @@
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 from .store import RawStore
+from .swap import staging_dir, swap_in
 
 BASIC_COLUMNS = ["turnover_rate", "turnover_rate_f", "volume_ratio", "pe_ttm", "pb", "ps_ttm", "dv_ttm",
                  "total_share", "float_share", "free_share", "total_mv", "circ_mv"]
@@ -241,9 +241,9 @@ def build_bars(con: Any, store: RawStore, out: Path) -> dict[str, Any]:
         FROM bars b LEFT JOIN hit h USING (ts_code, trade_date) LEFT JOIN first_ind f USING (ts_code)
     """)
     target = out / "bars"
-    if target.exists():
-        shutil.rmtree(target)
-    con.execute(f"COPY bars TO '{target.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))")
+    staging = staging_dir(target)
+    con.execute(f"COPY bars TO '{staging.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))")
+    swap_in(staging, target)
     raw_rows = con.execute(f"SELECT count(*) FROM {d}").fetchone()[0]
     orphan = con.execute(f"SELECT count(*) FROM {d} d WHERE NOT EXISTS (SELECT 1 FROM stocks s WHERE s.ts_code = d.ts_code)").fetchone()[0]
     rows, first, last = con.execute("SELECT count(*), min(trade_date), max(trade_date) FROM bars").fetchone()

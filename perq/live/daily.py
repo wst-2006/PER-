@@ -174,8 +174,10 @@ def render_markdown(day: str, sheet: dict[str, Any], summary: dict[str, Any]) ->
     lines = [f"# 指令单：{day} 收盘后生成，下一交易日开盘执行", "",
              f"- 纸面账户净值：{sheet['nav']:,.0f} 元；现金 {sheet['cash']:,.0f} 元",
              f"- 起始日 {summary['start']}，累计收益 {summary['total_return']:.2%}；同期股票池等权 {summary['benchmark_return']:.2%}",
-             f"- 模型训练截至 {summary['model_asof']}；打分股票 {summary['scored_stocks']} 只", "",
+             f"- 模型训练截至 {summary['model_asof']}{'（今天刚重训）' if summary['retrained_today'] else ''}；"
+             f"打分股票 {summary['scored_stocks']} 只", "",
              "成交规则与回测相同：开盘价成交；开盘涨停的买单作废，开盘跌停或停牌的卖单顺延。股数已按整手规则取整。", "",
+             "**参考价是今天的收盘价；纸面账本按下一交易日的开盘价记账，实际成交金额与表中估算会有差异。**", "",
              "## 指令", ""]
     if sheet["orders"]:
         cols = list(sheet["orders"][0])

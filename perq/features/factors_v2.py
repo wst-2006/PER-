@@ -11,11 +11,11 @@
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 from ..data.curated import connect
+from ..data.swap import staging_dir, swap_in
 from ..data.store import RawStore
 
 VERSION = "v2"
@@ -416,11 +416,10 @@ def build_factors_v2(root: str | Path, memory_limit: str = "2GB", threads: int =
             if source in daily:
                 con.execute(f"UPDATE out1 SET {name} = 0 WHERE {name} IS NULL")
         ordered = ", ".join(f"CAST({n} AS FLOAT) AS {n}" for n in FACTORS_V2)
-        if target.exists():
-            shutil.rmtree(target)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        staging = staging_dir(target)
         con.execute(f"""COPY (SELECT ts_code, trade_date, {ordered}, substr(trade_date, 1, 4) AS year FROM out1)
-                        TO '{target.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))""")
+                        TO '{staging.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))""")
+        swap_in(staging, target)
         rows = con.execute("SELECT count(*) FROM out1").fetchone()[0]
         coverage = con.execute("SELECT " + ", ".join(
             f"avg(({n} IS NOT NULL AND isfinite({n}))::INT)" for n in FACTORS_V2) + " FROM out1").fetchone()

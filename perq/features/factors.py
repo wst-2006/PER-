@@ -8,11 +8,11 @@
 """
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import Any
 
 from ..data.curated import connect
+from ..data.swap import staging_dir, swap_in
 
 VERSION = "v1"
 WINDOWS = {5: 4, 20: 15, 60: 45, 250: 180}       # 窗口长度 → 最少有效日数
@@ -80,12 +80,11 @@ def build_factors(root: str | Path, memory_limit: str = "2GB", threads: int = 4,
             {exprs}
             FROM {bars}
             WINDOW {windows}""")
-        if target.exists():
-            shutil.rmtree(target)
-        target.parent.mkdir(parents=True, exist_ok=True)
+        staging = staging_dir(target)
         con.execute(f"""
             COPY (SELECT * EXCLUDE (in_universe), substr(trade_date, 1, 4) AS year FROM f WHERE in_universe)
-            TO '{target.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))""")
+            TO '{staging.as_posix()}' (FORMAT PARQUET, PARTITION_BY (year))""")
+        swap_in(staging, target)
         rows, first, last = con.execute("SELECT count(*), min(trade_date), max(trade_date) FROM f WHERE in_universe").fetchone()
         coverage = con.execute(
             "SELECT " + ", ".join(f"avg(({name} IS NOT NULL AND isfinite({name}))::INT)" for name in FACTORS)
